@@ -608,6 +608,16 @@ async function transcribeRecordingInner(
             };
         }
 
+        // A provider can answer 200 with no `text` field (seen with OpenRouter
+        // Whisper on a 5-hour recording; a later retry worked). Without this
+        // check the insert fails on the NOT NULL column and the user sees a
+        // database error. Thrown here, it is classified as transient.
+        if (typeof (transcriptionText as unknown) !== "string") {
+            throw new Error(
+                "The transcription provider returned no transcript text. Try again.",
+            );
+        }
+
         // Persist the user's own ('riffado') transcript via the shared,
         // tombstone-aware, source-scoped upsert. The persisted model is the
         // *actual* model used (may differ from the provider default when the

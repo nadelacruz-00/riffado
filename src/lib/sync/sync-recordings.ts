@@ -578,6 +578,18 @@ async function processRecording(
         }
 
         const sniffed = sniffAudio(audioBuffer);
+        // A v4 detail can list only the recorder's raw `AUDIO` upload for a
+        // while after a long recording ends: Plaud makes `AUDIO_TRANSCODED`
+        // (the MP3) later. The raw upload is not a playable container, and
+        // storing it breaks playback and transcription for good, because a
+        // stored row with the same version is never downloaded again. Skip
+        // it; the next sync lists the recording again and gets the MP3.
+        if (isV4 && sniffed.container === "unknown") {
+            console.warn(
+                `[sync] Plaud audio for ${plaudRecording.id} is not a known audio container yet; skipping until Plaud finishes processing it`,
+            );
+            return { status: "skipped" };
+        }
         const fileExtension = sniffed.extension;
         const { key: storageKey, replacedPath } = await resolveStorageKey(
             context.userId,
