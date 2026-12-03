@@ -33,13 +33,32 @@ export function runFfmpeg(
             );
         });
 
+        // A stdin error (usually EPIPE) means ffmpeg stopped reading, most
+        // often because it rejected the input. Keep it and wait for `close`,
+        // so the error carries ffmpeg's exit code and stderr instead of only
+        // "EPIPE: broken pipe".
+        let stdinError: Error | undefined;
+
         ff.on("close", (code) => {
             if (settled) return;
             if (code !== 0) {
                 const stderr = Buffer.concat(stderrChunks).toString("utf8");
+                const pipeNote = stdinError
+                    ? ` (stdin: ${stdinError.message})`
+                    : "";
                 settleReject(
                     new Error(
-                        `ffmpeg exited with code ${code}: ${stderr.trim() || "(no stderr)"}`,
+                        `ffmpeg exited with code ${code}: ${stderr.trim() || "(no stderr)"}${pipeNote}`,
+                    ),
+                );
+                return;
+            }
+            if (stdinError) {
+                // ffmpeg exited cleanly without reading all input: the
+                // output may be cut short, so do not return it.
+                settleReject(
+                    new Error(
+                        `ffmpeg stdin write failed: ${stdinError.message}`,
                     ),
                 );
                 return;
@@ -49,9 +68,7 @@ export function runFfmpeg(
         });
 
         ff.stdin.on("error", (err) => {
-            settleReject(
-                new Error(`ffmpeg stdin write failed: ${err.message}`),
-            );
+            stdinError = err;
         });
 
         ff.stdin.end(input);

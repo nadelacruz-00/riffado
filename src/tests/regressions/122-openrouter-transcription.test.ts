@@ -371,3 +371,86 @@ describe("issue #122 — OpenRouter transcription uses chat-completions", () => 
         expect(audioPart?.input_audio?.format).toBe("mp3");
     });
 });
+
+describe("OpenRouter Whisper answers with no transcript text", () => {
+    const userId = "user-empty";
+    const recordingId = "rec-empty";
+
+    function selectOnce(rows: unknown[]) {
+        return {
+            from: vi.fn().mockReturnValue({
+                where: vi.fn().mockReturnValue({
+                    limit: vi.fn().mockResolvedValue(rows),
+                }),
+            }),
+        };
+    }
+
+    beforeEach(async () => {
+        vi.clearAllMocks();
+        audioCreate.mockReset();
+        chatCreate.mockReset();
+        const storage = (await createUserStorageProvider(
+            userId,
+        )) as unknown as {
+            downloadFile: Mock;
+        };
+        storage.downloadFile.mockResolvedValue(Buffer.from("fake-mp3-bytes"));
+        // biome-ignore lint/complexity/useArrowFunction: mock must be constructable
+        (OpenAI as unknown as Mock).mockImplementation(function () {
+            return {
+                audio: { transcriptions: { create: audioCreate } },
+                chat: { completions: { create: chatCreate } },
+            };
+        });
+    });
+
+    it("fails with a clear error and does not write a transcript row", async () => {
+        // Seen live: a 200 response without `text` for a 5-hour recording.
+        audioCreate.mockResolvedValue({});
+
+        (db.select as Mock)
+            .mockReturnValueOnce(
+                selectOnce([
+                    {
+                        id: recordingId,
+                        userId,
+                        plaudFileId: "plaud-empty",
+                        filename: "Long Recording",
+                        storagePath: "rec-empty.mp3",
+                        deletedAt: null,
+                    },
+                ]),
+            )
+            .mockReturnValueOnce(selectOnce([]))
+            .mockReturnValueOnce(
+                selectOnce([
+                    {
+                        id: "creds-empty",
+                        provider: "OpenRouter",
+                        apiKey: "encrypted-key",
+                        baseUrl: "https://openrouter.ai/api/v1",
+                        defaultModel: "openai/whisper-large-v3",
+                    },
+                ]),
+            )
+            .mockReturnValueOnce(
+                selectOnce([
+                    {
+                        autoGenerateTitle: false,
+                        syncTitleToPlaud: false,
+                        transcriptionQuality: "balanced",
+                    },
+                ]),
+            );
+
+        const result = await transcribeRecording(userId, recordingId);
+
+        expect(audioCreate).toHaveBeenCalledTimes(1);
+        expect(result.success).toBe(false);
+        expect(result.errorCode).toBe("TRANSCRIPTION_FAILED");
+        expect(result.error).toMatch(/returned no transcript text/);
+        expect(result.failureKind).toBe("transient");
+        expect(db.transaction).not.toHaveBeenCalled();
+    });
+});

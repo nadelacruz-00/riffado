@@ -543,3 +543,60 @@ describe("#327 metadata on update from a Plaud 4.0 detail", () => {
         });
     });
 });
+
+describe("Plaud 4.0 raw AUDIO upload before the MP3 exists", () => {
+    // First bytes of a real raw `AUDIO` object that Plaud listed alone for a
+    // while after a 4 h 48 min recording ended (no ID3, no frame sync).
+    const raw = Buffer.from([
+        0xb8, 0x7b, 0xeb, 0x7d, 0x48, 0x44, 0xe7, 0xb0, 0x11, 0x5c, 0xf3, 0xc2,
+    ]);
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("does not store a new recording whose download is not a known audio container", async () => {
+        const storage = await storageMock();
+        stubPlaud(listedRecording(), raw);
+        stubSelects("conn-raw-1", [[]]);
+
+        const result = await syncRecordingsForUser(USER);
+
+        expect(result.errors).toEqual([]);
+        expect(result.newRecordings).toBe(0);
+        expect(storage.uploadFile).not.toHaveBeenCalled();
+        expect(db.insert).not.toHaveBeenCalled();
+    });
+
+    it("keeps the stored file when an update downloads the raw upload", async () => {
+        const storage = await storageMock();
+        stubPlaud(listedRecording(), raw);
+        stubSelects("conn-raw-2", [[storedRow()]]);
+        const { setPayloads } = stubUpdateTransaction();
+
+        const result = await syncRecordingsForUser(USER);
+
+        expect(result.errors).toEqual([]);
+        expect(result.updatedRecordings).toBe(0);
+        expect(storage.uploadFile).not.toHaveBeenCalled();
+        expect(storage.deleteFile).not.toHaveBeenCalled();
+        expect(setPayloads).toEqual([]);
+    });
+
+    it("stores the recording on a later sync once the download is an MP3", async () => {
+        const storage = await storageMock();
+        stubPlaud(listedRecording(), mp3);
+        stubSelects("conn-raw-3", [[storedRow()], [], []]);
+        stubUpdateTransaction();
+
+        const result = await syncRecordingsForUser(USER);
+
+        expect(result.errors).toEqual([]);
+        expect(result.updatedRecordings).toBe(1);
+        expect(storage.uploadFile).toHaveBeenCalledWith(
+            `${USER}/p327.mp3`,
+            mp3,
+            "audio/mpeg",
+        );
+    });
+});
