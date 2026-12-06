@@ -1,10 +1,17 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { RecordingWorkstation } from "@/components/recordings/recording-workstation";
 import { db } from "@/db";
-import { recordings, transcriptions, userSettings } from "@/db/schema";
-import { requireAuth, requireCompletedOnboarding } from "@/lib/auth-server";
+import {
+    aiEnhancements,
+    plaudDevices,
+    recordings,
+    transcriptions,
+    userSettings,
+} from "@/db/schema";
+import { requireAuth } from "@/lib/auth-server";
 import { decryptText } from "@/lib/encryption/fields";
+import { env } from "@/lib/env";
 import { countImagesByRecording } from "@/lib/recordings/images";
 import { resolvePrimaryTranscript } from "@/lib/v1/serialize";
 
@@ -17,7 +24,6 @@ export default async function RecordingDetailPage({
 }: RecordingDetailPageProps) {
     // Check authentication server-side
     const session = await requireAuth();
-    await requireCompletedOnboarding(session);
     const { id } = await params;
 
     // Fetch recording from database
@@ -44,7 +50,13 @@ export default async function RecordingDetailPage({
     // 75 / 1x / false defaults regardless of what the user picked
     // in Settings → Playback (the dashboard route already plumbs
     // these through Workstation).
-    const [transcriptRows, [settingsRow], imageCounts] = await Promise.all([
+    const [
+        transcriptRows,
+        [settingsRow],
+        [summaryRow],
+        [deviceRow],
+        imageCounts,
+    ] = await Promise.all([
         db
             .select()
             .from(transcriptions)
@@ -66,6 +78,32 @@ export default async function RecordingDetailPage({
             .from(userSettings)
             .where(eq(userSettings.userId, session.user.id))
             .limit(1),
+        // Whether a summary exists picks the default tab; the summary
+        // itself is fetched by the client from the summary route.
+        db
+            .select({ id: aiEnhancements.id })
+            .from(aiEnhancements)
+            .where(
+                and(
+                    eq(aiEnhancements.recordingId, id),
+                    eq(aiEnhancements.userId, session.user.id),
+                    isNotNull(aiEnhancements.summary),
+                ),
+            )
+            .limit(1),
+        db
+            .select({
+                name: plaudDevices.name,
+                model: plaudDevices.model,
+            })
+            .from(plaudDevices)
+            .where(
+                and(
+                    eq(plaudDevices.userId, session.user.id),
+                    eq(plaudDevices.serialNumber, recording.deviceSn),
+                ),
+            )
+            .limit(1),
         countImagesByRecording(session.user.id),
     ]);
 
@@ -83,7 +121,7 @@ export default async function RecordingDetailPage({
         text: decryptText(t.text),
         language: t.detectedLanguage || undefined,
         provider: t.provider,
-        model: t.model,
+        transcriptionType: t.transcriptionType,
     }));
     const scrubberStyle: "waveform" | "slider" =
         settingsRow?.playerScrubber === "slider" ? "slider" : "waveform";
@@ -103,8 +141,12 @@ export default async function RecordingDetailPage({
                 filename: decryptText(recording.filename),
                 startTime: recording.startTime.toISOString(),
                 waveformPeaks,
+                hasTranscript: transcriptOptions.length > 0,
+                hasSummary: summaryRow !== undefined,
                 imageCount: imageCounts.get(recording.id) ?? 0,
             }}
+            deviceName={deviceRow ? deviceRow.name || deviceRow.model : null}
+            isHosted={env.IS_HOSTED}
             initialPlaybackSpeed={settingsRow?.defaultPlaybackSpeed ?? 1.0}
             initialVolume={settingsRow?.defaultVolume ?? 75}
             initialAutoPlayNext={settingsRow?.autoPlayNext ?? false}
