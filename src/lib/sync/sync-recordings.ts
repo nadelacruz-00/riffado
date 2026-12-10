@@ -103,6 +103,8 @@ interface SyncContext {
     defaultTranscriptionProviderId: string | null;
     /** Master opt-in: import Plaud's native transcript/summary on sync (#204). */
     importPlaudContent: boolean;
+    /** Plaud Highlight photo sync (#331); separate from importPlaudContent. */
+    importPlaudPhotos: boolean;
     /** 'plaud_only' (default) | 'keep_both' — see runSyncRecordingsForUser. */
     transcriptMode: string;
     emailNotifications: boolean;
@@ -316,7 +318,7 @@ function photoCandidateFor(
 ): PhotoCandidate | undefined {
     const plaudVersion = plaudRecording.version_ms.toString();
     const needed = needsPhotoImport({
-        importPlaudContent: context.importPlaudContent,
+        importPlaudPhotos: context.importPlaudPhotos,
         usingPlaudV4: plaudClient.usingPlaudV4,
         isTrash: plaudRecording.is_trash,
         deviceSn,
@@ -489,7 +491,10 @@ async function processRecording(
             existingRecording &&
             existingRecording.plaudVersion === versionKey
         ) {
-            if (context.importPlaudContent && !existingRecording.deletedAt) {
+            if (
+                (context.importPlaudContent || context.importPlaudPhotos) &&
+                !existingRecording.deletedAt
+            ) {
                 const photos = photoCandidateFor(
                     existingRecording.id,
                     plaudRecording,
@@ -504,12 +509,18 @@ async function processRecording(
                     photos,
                 );
                 if (importCandidate) {
+                    // Transcript/summary gaps count only when that import
+                    // is on; photos alone can also need this recording.
                     const gaps = await loadPlaudContentGaps(
                         context.userId,
                         existingRecording.id,
                         {
-                            isTrans: importCandidate.isTrans,
-                            isSummary: importCandidate.isSummary,
+                            isTrans:
+                                context.importPlaudContent &&
+                                importCandidate.isTrans,
+                            isSummary:
+                                context.importPlaudContent &&
+                                importCandidate.isSummary,
                         },
                     );
                     if (gaps.needsTranscript || gaps.needsSummary || photos) {
@@ -958,23 +969,25 @@ async function runSyncRecordingsForUser(userId: string): Promise<SyncResult> {
             defaultTranscriptionProviderId:
                 settings?.defaultTranscriptionProviderId ?? null,
             importPlaudContent: settings?.importPlaudContent ?? false,
+            importPlaudPhotos: settings?.importPlaudPhotos ?? true,
             transcriptMode: settings?.transcriptMode ?? "plaud_only",
             emailNotifications: settings?.emailNotifications ?? false,
             barkNotifications: settings?.barkNotifications ?? false,
             notificationEmail:
                 settings?.notificationEmail || user?.email || null,
             barkPushUrl: settings?.barkPushUrl || null,
-            retryableImageRecordingIds: settings?.importPlaudContent
-                ? await listRecordingIdsWithRetryableImages(userId).catch(
-                      (error) => {
-                          console.error(
-                              "Failed to load photo retry state:",
-                              error,
-                          );
-                          return new Set<string>();
-                      },
-                  )
-                : new Set<string>(),
+            retryableImageRecordingIds:
+                (settings?.importPlaudPhotos ?? true)
+                    ? await listRecordingIdsWithRetryableImages(userId).catch(
+                          (error) => {
+                              console.error(
+                                  "Failed to load photo retry state:",
+                                  error,
+                              );
+                              return new Set<string>();
+                          },
+                      )
+                    : new Set<string>(),
         };
 
         const target: MarkPlaudConnectionInvalidatedInput = {
@@ -1165,7 +1178,7 @@ async function runSyncRecordingsForUser(userId: string): Promise<SyncResult> {
 
         // Plaud Highlight photos (#331): after transcript/summary import,
         // bounded per run; never throws out of sync.
-        const photoCandidates = context.importPlaudContent
+        const photoCandidates = context.importPlaudPhotos
             ? importCandidates.flatMap((c) => (c.photos ? [c.photos] : []))
             : [];
         if (photoCandidates.length > 0) {

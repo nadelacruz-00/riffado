@@ -94,7 +94,7 @@ describe("RecordingPhotos", () => {
         respond({
             images: photos,
             notReady: { syncing: 0, storageCap: 0, failed: 0 },
-            importPlaudContent: true,
+            importPlaudPhotos: true,
         });
         fireEvent.click(screen.getByRole("button", { name: "Retry" }));
         expect(
@@ -106,7 +106,7 @@ describe("RecordingPhotos", () => {
         respond({
             images: photos,
             notReady: { syncing: 0, storageCap: 0, failed: 0 },
-            importPlaudContent: true,
+            importPlaudPhotos: true,
         });
         render(
             <RecordingPhotos
@@ -133,7 +133,7 @@ describe("RecordingPhotos", () => {
         respond({
             images: photos,
             notReady: { syncing: 0, storageCap: 0, failed: 0 },
-            importPlaudContent: true,
+            importPlaudPhotos: true,
         });
         const seek = vi.fn();
         const off = onRecordingSeek("rec1", seek);
@@ -156,7 +156,7 @@ describe("RecordingPhotos", () => {
         respond({
             images: photos.slice(0, 1),
             notReady: { syncing: 0, storageCap: 0, failed: 0 },
-            importPlaudContent: true,
+            importPlaudPhotos: true,
         });
         render(
             <RecordingPhotos
@@ -173,7 +173,7 @@ describe("RecordingPhotos", () => {
         respond({
             images: photos.slice(0, 1),
             notReady: { syncing: 0, storageCap: 0, failed: 0 },
-            importPlaudContent: true,
+            importPlaudPhotos: true,
         });
         const seek = vi.fn();
         const off = onRecordingSeek("rec1", seek);
@@ -215,10 +215,10 @@ describe("RecordingPhotos", () => {
         [
             { syncing: 1, storageCap: 1, failed: 0 },
             false,
-            "2 photos were not synced. Turn on Import Plaud transcripts, summaries and photos in",
+            "2 photos were not synced. Turn on Import Plaud photos in",
         ],
-    ])("shows the status line for %j (import on: %s)", async (notReady, importPlaudContent, text) => {
-        respond({ images: [], notReady, importPlaudContent });
+    ])("shows the status line for %j (import on: %s)", async (notReady, importPlaudPhotos, text) => {
+        respond({ images: [], notReady, importPlaudPhotos });
         render(
             <RecordingPhotos
                 recordingId="rec1"
@@ -228,7 +228,7 @@ describe("RecordingPhotos", () => {
         );
         const status = await screen.findByRole("status");
         expect(status.textContent).toContain(text);
-        if (!importPlaudContent) {
+        if (!importPlaudPhotos) {
             expect(status.textContent).not.toContain("still syncing");
         }
     });

@@ -39,7 +39,7 @@ export interface PhotoCandidate {
  * the transcript/summary flags, which v4 listings always report as false.
  */
 export function needsPhotoImport(input: {
-    importPlaudContent: boolean;
+    importPlaudPhotos: boolean;
     usingPlaudV4: boolean;
     isTrash: boolean;
     deviceSn: string;
@@ -47,7 +47,7 @@ export function needsPhotoImport(input: {
     imagesCheckedVersion: string | null;
     hasRetryableImages: boolean;
 }): boolean {
-    if (!input.importPlaudContent || !input.usingPlaudV4) return false;
+    if (!input.importPlaudPhotos || !input.usingPlaudV4) return false;
     if (input.isTrash || input.deviceSn === "local") return false;
     return (
         input.imagesCheckedVersion !== input.plaudVersion ||

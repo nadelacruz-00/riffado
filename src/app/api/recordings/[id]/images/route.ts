@@ -37,7 +37,7 @@ export const GET = apiHandler<IdContext>(async (request, context) => {
         listReadyImages(userId, id),
         imageStatusCounts(userId, id),
         db
-            .select({ importPlaudContent: userSettings.importPlaudContent })
+            .select({ importPlaudPhotos: userSettings.importPlaudPhotos })
             .from(userSettings)
             .where(eq(userSettings.userId, userId))
             .limit(1),
@@ -52,6 +52,6 @@ export const GET = apiHandler<IdContext>(async (request, context) => {
             capturedAt: image.capturedAt?.toISOString() ?? null,
         })),
         notReady: counts,
-        importPlaudContent: settings?.importPlaudContent ?? false,
+        importPlaudPhotos: settings?.importPlaudPhotos ?? true,
     });
 });
