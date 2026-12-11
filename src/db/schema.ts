@@ -536,6 +536,9 @@ export const userSettings = pgTable("user_settings", {
     importPlaudContent: boolean("import_plaud_content")
         .notNull()
         .default(false),
+    // Plaud Highlight photos (#331). Separate from importPlaudContent, so
+    // turning off Plaud transcript import does not also stop photo sync.
+    importPlaudPhotos: boolean("import_plaud_photos").notNull().default(true),
     // When a Plaud transcript is imported, whether the user's own provider
     // also runs: 'plaud_only' suppresses it (saves AI credits); 'keep_both'
     // also transcribes so both coexist for comparison.

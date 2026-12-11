@@ -141,6 +141,7 @@ export function TranscriptionSection({
     const [autoGenerateTitle, setAutoGenerateTitle] = useState(true);
     const [syncTitleToPlaud, setSyncTitleToPlaud] = useState(false);
     const [importPlaudContent, setImportPlaudContent] = useState(false);
+    const [importPlaudPhotos, setImportPlaudPhotos] = useState(true);
     const [transcriptMode, setTranscriptMode] = useState("plaud_only");
     const [preferredTranscriptSource, setPreferredTranscriptSource] =
         useState("plaud");
@@ -166,6 +167,7 @@ export function TranscriptionSection({
                     setAutoGenerateTitle(data.autoGenerateTitle ?? true);
                     setSyncTitleToPlaud(data.syncTitleToPlaud ?? false);
                     setImportPlaudContent(data.importPlaudContent ?? false);
+                    setImportPlaudPhotos(data.importPlaudPhotos ?? true);
                     setTranscriptMode(data.transcriptMode ?? "plaud_only");
                     setPreferredTranscriptSource(
                         data.preferredTranscriptSource ?? "plaud",
@@ -231,16 +233,21 @@ export function TranscriptionSection({
 
     const handleImportSettingChange = async (updates: {
         importPlaudContent?: boolean;
+        importPlaudPhotos?: boolean;
         transcriptMode?: string;
         preferredTranscriptSource?: string;
     }) => {
         const prev = {
             importPlaudContent,
+            importPlaudPhotos,
             transcriptMode,
             preferredTranscriptSource,
         };
         if (updates.importPlaudContent !== undefined) {
             setImportPlaudContent(updates.importPlaudContent);
+        }
+        if (updates.importPlaudPhotos !== undefined) {
+            setImportPlaudPhotos(updates.importPlaudPhotos);
         }
         if (updates.transcriptMode !== undefined) {
             setTranscriptMode(updates.transcriptMode);
@@ -261,6 +268,7 @@ export function TranscriptionSection({
             }
         } catch {
             setImportPlaudContent(prev.importPlaudContent);
+            setImportPlaudPhotos(prev.importPlaudPhotos);
             setTranscriptMode(prev.transcriptMode);
             setPreferredTranscriptSource(prev.preferredTranscriptSource);
             toast.error("Failed to save settings. Changes reverted.");
@@ -733,7 +741,7 @@ export function TranscriptionSection({
                         <SettingsRows>
                             <ToggleRow
                                 id="import-plaud-content"
-                                label="Import Plaud transcripts, summaries and photos"
+                                label="Import Plaud transcripts and summaries"
                                 description="Brings them in on sync instead of redoing the work with your own provider"
                                 checked={importPlaudContent}
                                 onCheckedChange={(checked) =>
@@ -804,6 +812,26 @@ export function TranscriptionSection({
                                     }
                                 />
                             )}
+                        </SettingsRows>
+                    </SettingsGroup>
+
+                    <SettingsGroup
+                        title="Plaud photos"
+                        description="Highlight photos taken on a Plaud 4.0 device"
+                    >
+                        <SettingsRows>
+                            <ToggleRow
+                                id="import-plaud-photos"
+                                label="Import Plaud photos"
+                                description="Downloads them on sync and shows them with the recording"
+                                checked={importPlaudPhotos}
+                                onCheckedChange={(checked) =>
+                                    handleImportSettingChange({
+                                        importPlaudPhotos: checked,
+                                    })
+                                }
+                                disabled={disabled}
+                            />
                         </SettingsRows>
                     </SettingsGroup>
                 </>

@@ -302,6 +302,13 @@
       "when": 1795317419865,
       "tag": "0042_plaud_highlight_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796946458486,
+      "tag": "0043_photo_import_toggle",
+      "breakpoints": true
     }
   ]
 }

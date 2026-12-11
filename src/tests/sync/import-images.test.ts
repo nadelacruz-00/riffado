@@ -103,7 +103,7 @@ beforeEach(() => {
 
 describe("needsPhotoImport", () => {
     const base = {
-        importPlaudContent: true,
+        importPlaudPhotos: true,
         usingPlaudV4: true,
         isTrash: false,
         deviceSn: "SN1",
@@ -127,7 +127,7 @@ describe("needsPhotoImport", () => {
 
     it("is false for import off, legacy accounts, trash and local uploads", () => {
         const gap = { ...base, imagesCheckedVersion: null };
-        expect(needsPhotoImport({ ...gap, importPlaudContent: false })).toBe(
+        expect(needsPhotoImport({ ...gap, importPlaudPhotos: false })).toBe(
             false,
         );
         expect(needsPhotoImport({ ...gap, usingPlaudV4: false })).toBe(false);

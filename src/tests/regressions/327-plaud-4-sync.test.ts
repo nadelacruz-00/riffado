@@ -157,7 +157,12 @@ function stubPlaud(recording: unknown, buffer: Buffer) {
     return client;
 }
 
-function stubSelects(connectionId: string, results: unknown[][]) {
+function stubSelects(
+    connectionId: string,
+    results: unknown[][],
+    // Photo sync is on by default; these audio tests leave it out.
+    settings: Record<string, unknown> = { importPlaudPhotos: false },
+) {
     const conditions: SQL[] = [];
     const chain = (result: unknown[]) => ({
         from: vi.fn().mockReturnValue({
@@ -170,7 +175,7 @@ function stubSelects(connectionId: string, results: unknown[][]) {
     const select = (db.select as Mock).mockReset();
     for (const result of [
         [{ id: connectionId, userId: USER, bearerToken: "tok" }],
-        [{ id: "settings-1" }],
+        [{ id: "settings-1", ...settings }],
         [{ email: "t@example.com" }],
         ...results,
     ]) {
@@ -598,5 +603,42 @@ describe("Plaud 4.0 raw AUDIO upload before the MP3 exists", () => {
             mp3,
             "audio/mpeg",
         );
+    });
+});
+
+describe("Plaud photos have their own setting", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    async function syncUpdate(settings: Record<string, unknown>) {
+        await storageMock();
+        const client = Object.assign(stubPlaud(listedRecording(), mp3), {
+            listRecordingImages: vi.fn().mockResolvedValue([]),
+        });
+        stubSelects("conn-photo", [[storedRow()], [], []], settings);
+        stubUpdateTransaction();
+        const result = await syncRecordingsForUser(USER);
+        return { client, result };
+    }
+
+    it("lists photos when Plaud transcript import is off", async () => {
+        const { client, result } = await syncUpdate({
+            importPlaudContent: false,
+            importPlaudPhotos: true,
+        });
+
+        expect(result.updatedRecordings).toBe(1);
+        expect(client.listRecordingImages).toHaveBeenCalledWith("p327");
+    });
+
+    it("does not list photos when only Plaud transcript import is on", async () => {
+        const { client, result } = await syncUpdate({
+            importPlaudContent: true,
+            importPlaudPhotos: false,
+        });
+
+        expect(result.updatedRecordings).toBe(1);
+        expect(client.listRecordingImages).not.toHaveBeenCalled();
     });
 });

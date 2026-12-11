@@ -46,7 +46,7 @@ beforeEach(() => {
 
 describe("GET /api/recordings/[id]/images", () => {
     it("returns ready photos, not-ready counts and the import setting", async () => {
-        selectReturns([{ id: "rec1" }], [{ importPlaudContent: true }]);
+        selectReturns([{ id: "rec1" }], [{ importPlaudPhotos: true }]);
         m.listReadyImages.mockResolvedValue([
             {
                 id: "img_a",
@@ -77,7 +77,7 @@ describe("GET /api/recordings/[id]/images", () => {
                 },
             ],
             notReady: { syncing: 1, storageCap: 0, failed: 0 },
-            importPlaudContent: true,
+            importPlaudPhotos: true,
         });
         expect(m.listReadyImages).toHaveBeenCalledWith("u1", "rec1");
     });

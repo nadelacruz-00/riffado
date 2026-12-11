@@ -451,8 +451,9 @@ title state changes.
 
 Return the stable recording shape plus inline `transcript` and `summary`
 objects when present, and an `images` array with the recording's Plaud
-Highlight photos (empty when there are none). Photos are synced when
-"Import Plaud content" is on, for Plaud 4.0 accounts.
+Highlight photos (empty when there are none). Photos are synced when the
+"Import Plaud photos" setting (`importPlaudPhotos`, on by default) is on, for
+Plaud 4.0 accounts. It is separate from Plaud transcript and summary import.
 
 ```json
 "images": [

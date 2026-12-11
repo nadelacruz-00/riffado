@@ -33,7 +33,7 @@ interface PhotoItem {
 interface PhotosResponse {
     images: PhotoItem[];
     notReady: { syncing: number; storageCap: number; failed: number };
-    importPlaudContent: boolean;
+    importPlaudPhotos: boolean;
 }
 
 interface RecordingPhotosProps {
@@ -60,14 +60,13 @@ function plural(n: number, word: string): string {
 function statusLines(data: PhotosResponse): React.ReactNode[] {
     const { syncing, storageCap, failed } = data.notReady;
     const lines: React.ReactNode[] = [];
-    if (!data.importPlaudContent) {
+    if (!data.importPlaudPhotos) {
         const waiting = syncing + storageCap;
         if (waiting > 0) {
             lines.push(
                 <>
                     {plural(waiting, "photo")} {waiting === 1 ? "was" : "were"}{" "}
-                    not synced. Turn on Import Plaud transcripts, summaries and
-                    photos in{" "}
+                    not synced. Turn on Import Plaud photos in{" "}
                     <Link
                         href="/settings"
                         className="underline underline-offset-2"

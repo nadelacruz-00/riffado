@@ -66,6 +66,7 @@ const DEFAULT_SETTINGS = {
     syncTitleToPlaud: false,
     aiOutputLanguage: null,
     importPlaudContent: false,
+    importPlaudPhotos: true,
     transcriptMode: "plaud_only" as const,
     preferredTranscriptSource: "plaud" as const,
 } as const;
@@ -108,6 +109,7 @@ const SETTINGS_FIELDS = [
     "syncTitleToPlaud",
     "aiOutputLanguage",
     "importPlaudContent",
+    "importPlaudPhotos",
     "transcriptMode",
     "preferredTranscriptSource",
 ] as const;
